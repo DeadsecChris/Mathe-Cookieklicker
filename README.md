@@ -9,16 +9,14 @@ Spiellogik und Entscheidungen: `Obsidian_Vault/Schule/Programmieren/Programmiere
 
 1. **Python installieren** (3.10 oder neuer): https://www.python.org/downloads/
    Unter Windows beim Installieren den Haken bei „Add Python to PATH“ setzen.
-2. **MongoDB installieren**: „MongoDB Community Server“ von https://www.mongodb.com/try/download/community
-   Bei der Installation „Install MongoD as a Service“ angehakt lassen, dann läuft die Datenbank automatisch.
-3. **Projekt herunterladen**: oben auf GitHub „Code“ → „Download ZIP“ und entpacken
+2. **Projekt herunterladen**: oben auf GitHub „Code“ → „Download ZIP“ und entpacken
    (oder `git clone https://github.com/DeadsecChris/Mathe-Cookieklicker.git`).
-4. **Ordner in VS Code öffnen** (Datei → Ordner öffnen) und im Terminal einmalig ausführen:
+3. **Ordner in VS Code öffnen** (Datei → Ordner öffnen) und im Terminal einmalig ausführen:
    ```
    python einrichten.py
    ```
-   Am Ende sollte „MongoDB gefunden“ stehen. Wenn nicht, Schritt 2 prüfen.
-5. **Spiel starten**:
+   Am Ende sollte „Fertig.“ stehen. Die Datenbank (SQLite) muss nicht extra installiert werden, sie ist in Python eingebaut.
+4. **Spiel starten**:
    ```
    python start.py
    ```
@@ -29,8 +27,8 @@ Ohne VS Code geht es genauso in einer Eingabeaufforderung, die im Projektordner 
 
 ## Voraussetzungen
 
-- Python 3.10 oder neuer
-- MongoDB Community Server (lokal), z. B. als Windows-Dienst „MongoDB“
+- Python 3.10 oder neuer (bringt SQLite schon mit)
+- optional zum Hineinschauen in die Datenbank: „DB Browser for SQLite“ (https://sqlitebrowser.org)
 
 ## Einrichten (einmalig)
 
@@ -38,7 +36,7 @@ Ohne VS Code geht es genauso in einer Eingabeaufforderung, die im Projektordner 
 python einrichten.py
 ```
 
-Legt `.venv` an, installiert die Pakete aus `requirements.txt` und den Ordner `daten/mongodb`.
+Legt `.venv` an, installiert die Pakete aus `requirements.txt` und legt die SQLite-Datenbank `daten/mathecookie.db` mit den Tabellen `spieler`, `spielstand`, `stufe`, `rang` und `verlauf` an.
 
 ## Starten
 
@@ -46,12 +44,14 @@ Legt `.venv` an, installiert die Pakete aus `requirements.txt` und den Ordner `d
 python start.py
 ```
 
-Startet MongoDB (falls sie nicht schon läuft), den Webserver und öffnet http://127.0.0.1:8000 im Browser.
+Startet den Webserver und öffnet http://127.0.0.1:8000 im Browser.
 Beenden mit Strg+C.
 
 ## Werte anpassen
 
-Alle Spielwerte (Preise, Zuwachs, Stufen, Ränge, Passwort-Regel, Klickschutz) stehen in **`einstellungen.py`**.
+Die meisten Spielwerte (Preise, Zuwachs, Komma/Negativ-Regeln, Passwort-Regel, Klickschutz) stehen in **`einstellungen.py`**.
+Die **Stufen** (ab wie vielen gelösten Aufgaben, Zahlenbereich, Rechenzeichen) und die **Rangnamen** stehen in der Datenbank,
+Tabellen `stufe` und `rang` (z. B. mit „DB Browser for SQLite“ ändern, danach neu starten).
 Wert ändern, speichern, `start.py` neu starten.
 
 ## Aufbau
@@ -77,7 +77,12 @@ app/
     benutzerverwaltung.py Registrieren, Anmelden, Passwort-Hash
     spiel.py              Spielablauf (verbindet alles)
   datenbank/
-    spieler_repository.py MongoDB-Zugriff
+    datenbank.py          Verbindung und alle Tabellen (spieler, spielstand, stufe, rang, verlauf)
+    standardwerte.py      Startwerte für die Tabellen stufe und rang
+    spieler_repository.py Spieler laden und speichern, Verlauf
+    stufen_repository.py  Stufen laden
+    rang_repository.py    Rangnamen laden
+daten/mathecookie.db      die Datenbank (wird von einrichten.py angelegt)
 static/                   HTML, CSS, JavaScript, Cookie-Bild
 tests/                    python -m unittest
 ```

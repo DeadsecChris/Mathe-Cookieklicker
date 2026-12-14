@@ -41,28 +41,14 @@ PREISFAKTOR = 1.5
 #  3. SCHWIERIGKEITSGRADE (STUFEN)
 # --------------------------------------------------------------------------
 #
-#  ab_geloest     : ab so vielen RICHTIG gelösten Aufgaben gilt diese Stufe
-#  zahlen_von/bis : Bereich der Zufallszahlen (beide Grenzen inklusive)
-#  operationen    : erlaubte Rechenzeichen: "+", "-", "*", "/"
-#                   Geteilt-Aufgaben gehen IMMER glatt auf (keine Kommazahlen).
-#  anzahl_zahlen  : wie viele Zahlen in einer Aufgabe vorkommen
-#  rang           : Rangname, den man mit dieser Stufe erreicht (siehe Abschnitt 4)
+#  Die Stufen stehen in der DATENBANK, Tabelle "stufe":
+#    nummer, ab_geloest, zahlen_von, zahlen_bis, operationen, anzahl_zahlen
+#  (Erklärung der Spalten und Startwerte: app/datenbank/standardwerte.py)
+#  Ändern z. B. mit "DB Browser for SQLite", danach start.py neu starten.
+#  Ist dort etwas falsch (z. B. ab_geloest nicht aufsteigend), meldet das
+#  Programm den Fehler beim Start.
 #
-#  Die Stufen müssen nach ab_geloest aufsteigend sortiert sein.
-#  Die erste Stufe muss ab_geloest = 0 haben.
-
-STUFEN = [
-    {"ab_geloest": 0,  "zahlen_von": 1, "zahlen_bis": 10,       "operationen": ["+"],                "anzahl_zahlen": 2, "rang": "Lehrling"},  # Stufe 1
-    {"ab_geloest": 5,  "zahlen_von": 1, "zahlen_bis": 50,       "operationen": ["+", "-"],           "anzahl_zahlen": 2, "rang": "Krümelmonster"},  # Stufe 2
-    {"ab_geloest": 10, "zahlen_von": 1, "zahlen_bis": 10,       "operationen": ["*"],                "anzahl_zahlen": 2, "rang": "Cookie-Schubser"},  # Stufe 3
-    {"ab_geloest": 20, "zahlen_von": 1, "zahlen_bis": 20,       "operationen": ["*", "/"],           "anzahl_zahlen": 2, "rang": "Cookie-Gelehrter"},  # Stufe 4
-    {"ab_geloest": 30, "zahlen_von": -100, "zahlen_bis": 100,   "operationen": ["+", "-", "*"],      "anzahl_zahlen": 2, "rang": "Halbprofi"},  # Stufe 5
-    {"ab_geloest": 40, "zahlen_von": -100, "zahlen_bis": 200,   "operationen": ["+", "-", "*", "/"], "anzahl_zahlen": 2, "rang": "Vollprofi"},  # Stufe 6
-    {"ab_geloest": 60, "zahlen_von": -100, "zahlen_bis": 200,   "operationen": ["+", "-", "*", "/"], "anzahl_zahlen": 3, "rang": "Cookie-Meister"},  # Stufe 7
-    {"ab_geloest": 80, "zahlen_von": -100, "zahlen_bis": 1000,  "operationen": ["+", "-", "*", "/"], "anzahl_zahlen": 3, "rang": "Cookie-Großmeister"},  # Stufe 8
-    {"ab_geloest": 100, "zahlen_von": -100, "zahlen_bis": 1000, "operationen": ["+", "-", "*", "/"], "anzahl_zahlen": 4, "rang": "Cookie-König"},  # Stufe 9
-    {"ab_geloest": 120, "zahlen_von": -100, "zahlen_bis": 1000, "operationen": ["+", "-", "*", "/"], "anzahl_zahlen": 4, "rang": "Erleuchteter Cookie-Herrscher"},  # Stufe 10
-]
+#  Die folgenden Regeln gelten für alle Stufen und bleiben hier:
 
 # Ab dieser Stufe dürfen Ergebnisse negativ sein (darunter nur >= 0).
 NEGATIV_AB_STUFE = 4
@@ -83,7 +69,13 @@ KOMMA_ANTEIL = 0.5
 #  4. RÄNGE
 # --------------------------------------------------------------------------
 #
-#  Der Rang ist der Name der aktuellen Stufe (Feld "rang" in STUFEN oben).
+#  Jede Stufe ist ein Rang. Ab wann man ihn erreicht, legt "ab_geloest"
+#  in der Tabelle "stufe" fest (siehe Abschnitt 3).
+#
+#  Die RANGNAMEN stehen in der Datenbank, Tabelle "rang" (Spalten stufe, name).
+#  einrichten.py füllt sie mit den Standardnamen. Ändern geht z. B. mit
+#  "DB Browser for SQLite", danach start.py neu starten.
+#  Fehlt für eine Stufe ein Name, wird "Stufe 11" usw. angezeigt.
 #  Man steigt also mit richtig gelösten Aufgaben auf, nicht mit Cookies.
 #  Da gelöste Aufgaben nie weniger werden, sinkt der Rang nie
 #  (außer beim Zurücksetzen des Spielstands).
@@ -126,10 +118,9 @@ RHYTHMUS_MIN_STREUUNG_MS = 5
 SERVER_HOST = "127.0.0.1"
 SERVER_PORT = 8000
 
-# Lokale MongoDB.
-MONGO_HOST = "localhost"
-MONGO_PORT = 27017
-DATENBANK_NAME = "mathecookie"
+# Lokale SQLite-Datenbank (eine Datei, Pfad relativ zum Projektordner).
+# Wird von einrichten.py angelegt. Löschen = alle Spielstände weg.
+DATENBANK_DATEI = "daten/mathecookie.db"
 
 
 # --------------------------------------------------------------------------

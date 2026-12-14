@@ -3,8 +3,10 @@
 import random
 import unittest
 from decimal import Decimal
+from pathlib import Path
 
 import einstellungen
+from app.datenbank.standardwerte import STANDARD_STUFEN
 from app.logik.aufgaben_generator import AufgabenGenerator
 from app.logik.erleuchtung import Erleuchtung
 from app.logik.klick_pruefer import KlickPruefer
@@ -68,24 +70,27 @@ class AufgabenTest(unittest.TestCase):
         liste = Stufenliste()
         self.assertEqual(liste.stufe_fuer(0).nummer, 1)
         self.assertEqual(liste.stufe_fuer(5).nummer, 2)
-        self.assertEqual(liste.stufe_fuer(999).nummer, len(einstellungen.STUFEN))
+        self.assertEqual(liste.stufe_fuer(999).nummer, len(STANDARD_STUFEN))
 
 
 class RangTest(unittest.TestCase):
     def test_rang_kommt_aus_der_stufe(self):
         liste = Stufenliste([
-            {"ab_geloest": 0, "zahlen_von": 1, "zahlen_bis": 9, "operationen": ["+"], "anzahl_zahlen": 2, "rang": "A"},
-            {"ab_geloest": 5, "zahlen_von": 1, "zahlen_bis": 9, "operationen": ["+"], "anzahl_zahlen": 2, "rang": "B"},
+            {"ab_geloest": 0, "zahlen_von": 1, "zahlen_bis": 9, "operationen": ["+"], "anzahl_zahlen": 2},
+            {"ab_geloest": 5, "zahlen_von": 1, "zahlen_bis": 9, "operationen": ["+"], "anzahl_zahlen": 2},
         ])
-        raenge = RangSystem(liste)
+        raenge = RangSystem(liste, {1: "A", 2: "B"})
         self.assertEqual(raenge.rang(0), "A")
         self.assertEqual(raenge.naechster(0), ("B", 5))
         self.assertEqual(raenge.rang(7), "B")
         self.assertIsNone(raenge.naechster(7))
 
-    def test_jede_stufe_hat_einen_rang(self):
-        for eintrag in einstellungen.STUFEN:
-            self.assertTrue(eintrag.get("rang"), eintrag)
+    def test_ohne_namen_steht_die_stufe_da(self):
+        self.assertEqual(RangSystem().rang(0), "Stufe 1")
+
+    def test_jede_stufe_hat_einen_standardnamen(self):
+        from app.datenbank.rang_repository import STANDARD_RAENGE
+        self.assertEqual(set(STANDARD_RAENGE), set(range(1, len(STANDARD_STUFEN) + 1)))
 
 
 class ShopTest(unittest.TestCase):
@@ -178,7 +183,7 @@ class ErleuchtungTest(unittest.TestCase):
         self.assertFalse(self.erleuchtung.code_passt("6791x1"))
 
     def test_hinweis_nur_beim_hoechsten_rang(self):
-        letzte_schwelle = einstellungen.STUFEN[-1]["ab_geloest"]
+        letzte_schwelle = STANDARD_STUFEN[-1]["ab_geloest"]
         self.assertIsNone(self.erleuchtung.hinweis(0))
         self.assertIsNone(self.erleuchtung.hinweis(letzte_schwelle - 1))
         hinweis = self.erleuchtung.hinweis(letzte_schwelle)
@@ -209,6 +214,96 @@ class ErleuchtungTest(unittest.TestCase):
     def test_standardcode_nur_aus_ziffern_auf_dem_cookie(self):
         self.assertTrue(set(einstellungen.ERLEUCHTUNGS_CODE) <= set("679140"))
 
+
+class SpielerRepositoryTest(unittest.TestCase):
+    """SQLite-Datenbank in einer Testdatei in einem temporären Ordner."""
+
+    def setUp(self):
+        import tempfile
+        from app.datenbank.datenbank import tabellen_anlegen
+        from app.datenbank.spieler_repository import SpielerRepository
+        self.ordner = tempfile.TemporaryDirectory()
+        self.datei = Path(self.ordner.name) / "test.db"
+        tabellen_anlegen(self.datei)
+        self.repo = SpielerRepository(self.datei)
+
+    def tearDown(self):
+        self.ordner.cleanup()
+
+    def test_anlegen_laden_speichern(self):
+        import sqlite3
+        from app.logik.spieler import Spieler
+        self.assertIsNone(self.repo.laden("anna"))
+        self.repo.neu_anlegen(Spieler("anna", "hash"))
+        with self.assertRaises(sqlite3.IntegrityError):   # Benutzername ist UNIQUE
+            self.repo.neu_anlegen(Spieler("anna", "anderer"))
+
+        spieler = self.repo.laden("anna")
+        self.assertEqual((spieler.cookies, spieler.erleuchtet, spieler.offene_aufgabe), (0, False, None))
+
+        spieler.cookies = 42
+        spieler.erleuchtet = True
+        spieler.offene_aufgabe = Rechenaufgabe([Decimal("12.5"), Decimal("3.7")], ["+"], "16.2", stufe=4)
+        self.repo.speichern(spieler)
+
+        geladen = self.repo.laden("anna")
+        self.assertEqual(geladen.cookies, 42)
+        self.assertTrue(geladen.erleuchtet)
+        self.assertEqual(geladen.offene_aufgabe.text, "12,5 + 3,7 = ?")
+        self.assertTrue(geladen.offene_aufgabe.ist_richtig("16,2"))
+
+        geladen.zuruecksetzen()
+        self.repo.speichern(geladen)
+        self.assertIsNone(self.repo.laden("anna").offene_aufgabe)
+
+
+    def test_rangnamen_aus_der_tabelle(self):
+        import sqlite3
+        from app.datenbank.datenbank import tabellen_anlegen
+        from app.datenbank.rang_repository import STANDARD_RAENGE, RangRepository
+        self.assertEqual(RangRepository(self.datei).alle(), STANDARD_RAENGE)
+        # Selbst geänderte Namen überleben ein erneutes einrichten.py
+        with sqlite3.connect(self.datei) as verbindung:
+            verbindung.execute("UPDATE rang SET name = 'Krümel' WHERE stufe = 1")
+        tabellen_anlegen(self.datei)
+        namen = RangRepository(self.datei).alle()
+        self.assertEqual(namen[1], "Krümel")
+        self.assertEqual(RangSystem(rangnamen=namen).rang(0), "Krümel")
+
+    def test_stufen_aus_der_tabelle(self):
+        import sqlite3
+        from app.datenbank.stufen_repository import StufenRepository
+        self.assertEqual(StufenRepository(self.datei).alle(), STANDARD_STUFEN)
+        with sqlite3.connect(self.datei) as verbindung:
+            verbindung.execute("UPDATE stufe SET ab_geloest = 3 WHERE nummer = 2")
+        liste = Stufenliste(StufenRepository(self.datei).alle())
+        self.assertEqual(liste.stufe_fuer(3).nummer, 2)
+
+    def test_verlauf_gibt_es_bleibt_aber_leer(self):
+        import sqlite3
+        from app.logik.spiel import Spiel
+        from app.logik.spieler import Spieler
+        self.repo.neu_anlegen(Spieler("ben", "hash"))
+        spieler = self.repo.laden("ben")
+        spieler.offene_aufgabe = Rechenaufgabe([Decimal(2), Decimal(3)], ["+"], "5", stufe=1)
+        Spiel(self.repo).aufgabe_beantworten(spieler, "5")
+        with sqlite3.connect(self.datei) as verbindung:
+            self.assertEqual(verbindung.execute("SELECT COUNT(*) FROM verlauf").fetchone()[0], 0)
+
+
+class StufenPruefungTest(unittest.TestCase):
+    def test_fehler_in_der_tabelle_werden_gemeldet(self):
+        gut = [dict(s) for s in STANDARD_STUFEN[:2]]
+        Stufenliste(gut)
+        for kaputt in (
+            [],
+            [dict(gut[0], ab_geloest=1), gut[1]],     # Stufe 1 nicht ab 0
+            [gut[0], dict(gut[1], ab_geloest=0)],     # nicht aufsteigend
+            [gut[0], dict(gut[1], nummer=3)],         # Lücke in den Nummern
+            [gut[0], dict(gut[1], operationen=[])],   # keine Rechenzeichen
+        ):
+            with self.assertRaises(ValueError):
+                Stufenliste(kaputt)
 
 if __name__ == "__main__":
     unittest.main()

@@ -8,6 +8,7 @@ from app.logik.aufgaben_generator import AufgabenGenerator
 from app.logik.erleuchtung import Erleuchtung
 from app.logik.klick_pruefer import KlickPruefer
 from app.logik.rang_system import RangSystem
+from app.logik.schwierigkeitsgrad import Stufenliste
 from app.logik.shop import Shop
 from app.logik.spieler import Spieler
 
@@ -20,11 +21,13 @@ class SpielFehler(Exception):
 
 
 class Spiel:
-    def __init__(self, repository: "SpielerRepository"):
+    def __init__(self, repository: "SpielerRepository", rangnamen: dict = None, stufen: list = None):
+        """rangnamen: {Stufennummer: Name} aus der Tabelle rang (ohne Angabe: "Stufe 1", "Stufe 2" ...).
+        stufen: Liste der Stufen aus der Tabelle stufe (ohne Angabe: die Startwerte)."""
         self.repository = repository
-        self.generator = AufgabenGenerator()
+        self.generator = AufgabenGenerator(Stufenliste(stufen))
         self.shop = Shop()
-        self.raenge = RangSystem(self.generator.stufenliste)
+        self.raenge = RangSystem(self.generator.stufenliste, rangnamen)
         self.klick_pruefer = KlickPruefer()
         self.erleuchtung = Erleuchtung(self.raenge)   # Easteregg
         self._letztes_paket = {}  # benutzername -> Zeitpunkt (Server-Uhr)

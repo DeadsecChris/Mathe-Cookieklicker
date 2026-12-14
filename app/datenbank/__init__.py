@@ -1,1 +1,1 @@
-"""Zugriff auf die lokale MongoDB."""
+"""Zugriff auf die lokale SQLite-Datenbank (Datei daten/mathecookie.db)."""

@@ -6,17 +6,22 @@ Mathecookie einrichten (einmalig bzw. nach Änderungen an requirements.txt).
 Macht:
   1. virtuelle Umgebung .venv anlegen (falls noch nicht da)
   2. Pakete aus requirements.txt installieren
-  3. Ordner daten/mongodb für eine selbst gestartete MongoDB anlegen
-  4. prüfen, ob MongoDB installiert ist (installiert sie aber NICHT)
+  3. altes Paket pymongo entfernen (stammt aus der Zeit mit MongoDB)
+  4. SQLite-Datenbank daten/mathecookie.db mit den Tabellen spieler, spielstand,
+     stufe, rang und verlauf anlegen und Stufen und Rangnamen eintragen
+     (vorhandene Tabellen, Spielstände und selbst geänderte Werte bleiben erhalten)
+
+SQLite muss nicht installiert werden, das Modul sqlite3 gehört zu Python.
 """
 
-import glob
 import os
-import shutil
 import subprocess
 import sys
 import venv
 from pathlib import Path
+
+import einstellungen
+from app.datenbank.datenbank import tabellen_anlegen
 
 ORDNER = Path(__file__).resolve().parent
 VENV = ORDNER / ".venv"
@@ -26,17 +31,6 @@ def venv_python() -> Path:
     if os.name == "nt":
         return VENV / "Scripts" / "python.exe"
     return VENV / "bin" / "python"
-
-
-def mongod_finden():
-    gefunden = shutil.which("mongod")
-    if gefunden:
-        return gefunden
-    if os.name == "nt":
-        treffer = sorted(glob.glob(r"C:\Program Files\MongoDB\Server\*\bin\mongod.exe"))
-        if treffer:
-            return treffer[-1]
-    return None
 
 
 def main():
@@ -53,17 +47,13 @@ def main():
     subprocess.check_call([str(venv_python()), "-m", "pip", "install", "--upgrade", "pip", "-q"])
     subprocess.check_call([str(venv_python()), "-m", "pip", "install", "-r", str(ORDNER / "requirements.txt")])
 
-    print("3/4  Lege Ordner daten/mongodb an ...")
-    (ORDNER / "daten" / "mongodb").mkdir(parents=True, exist_ok=True)
+    print("3/4  Entferne altes Paket pymongo (falls noch vorhanden) ...")
+    subprocess.run([str(venv_python()), "-m", "pip", "uninstall", "-y", "-q", "pymongo", "dnspython"],
+                   capture_output=True)
 
-    print("4/4  Prüfe MongoDB ...")
-    mongod = mongod_finden()
-    if mongod:
-        print(f"     MongoDB gefunden: {mongod}")
-    else:
-        print("     MongoDB wurde nicht gefunden.")
-        print("     Bitte 'MongoDB Community Server' installieren: https://www.mongodb.com/try/download/community")
-        print("     (Wenn MongoDB als Windows-Dienst läuft, ist das auch in Ordnung.)")
+    datei = ORDNER / einstellungen.DATENBANK_DATEI
+    print(f"4/4  Lege SQLite-Datenbank an: {datei}")
+    tabellen_anlegen(datei)
 
     print("\nFertig. Starten mit:  python start.py")
 

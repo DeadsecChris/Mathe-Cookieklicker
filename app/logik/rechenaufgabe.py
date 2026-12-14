@@ -51,7 +51,7 @@ class Rechenaufgabe:
             return None
         return zahl if zahl.is_finite() else None
 
-    # Speichern in der Datenbank (Zahlen als Text, MongoDB kennt kein Decimal)
+    # Speichern in der Datenbank (Zahlen als Text, damit Kommazahlen exakt bleiben)
 
     def als_dict(self) -> dict:
         return {

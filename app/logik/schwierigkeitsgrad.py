@@ -15,7 +15,6 @@ class Schwierigkeitsgrad:
     zahlen_bis: int
     operationen: tuple
     anzahl_zahlen: int
-    rang: str = ""
 
     @property
     def negativ_erlaubt(self) -> bool:
@@ -27,10 +26,12 @@ class Schwierigkeitsgrad:
 
 
 class Stufenliste:
-    """Alle Stufen aus den Einstellungen. Wählt die Stufe passend zu den gelösten Aufgaben."""
+    """Alle Stufen (aus der Tabelle stufe). Wählt die Stufe passend zu den gelösten Aufgaben."""
 
     def __init__(self, stufen_daten=None):
-        daten = stufen_daten if stufen_daten is not None else einstellungen.STUFEN
+        if stufen_daten is None:   # ohne Angabe (z. B. in Tests): die Startwerte der Datenbank
+            from app.datenbank.standardwerte import STANDARD_STUFEN
+            stufen_daten = STANDARD_STUFEN
         self._stufen = [
             Schwierigkeitsgrad(
                 nummer=index + 1,
@@ -39,10 +40,30 @@ class Stufenliste:
                 zahlen_bis=eintrag["zahlen_bis"],
                 operationen=tuple(eintrag["operationen"]),
                 anzahl_zahlen=eintrag["anzahl_zahlen"],
-                rang=eintrag.get("rang", f"Stufe {index + 1}"),
             )
-            for index, eintrag in enumerate(daten)
+            for index, eintrag in enumerate(stufen_daten)
         ]
+        self._pruefen(stufen_daten)
+
+    def _pruefen(self, stufen_daten):
+        """Fehler in der Tabelle stufe gleich beim Start melden statt mitten im Spiel."""
+        if not self._stufen:
+            raise ValueError("Die Tabelle stufe ist leer. Bitte  python einrichten.py  ausführen.")
+        if self._stufen[0].ab_geloest != 0:
+            raise ValueError("Tabelle stufe: Stufe 1 muss ab_geloest = 0 haben.")
+        for index, eintrag in enumerate(stufen_daten):
+            if eintrag.get("nummer", index + 1) != index + 1:
+                raise ValueError(f"Tabelle stufe: Die Nummern müssen 1, 2, 3 ... ohne Lücke sein (bei {eintrag.get('nummer')}).")
+        for vorher, stufe in zip(self._stufen, self._stufen[1:]):
+            if stufe.ab_geloest <= vorher.ab_geloest:
+                raise ValueError(f"Tabelle stufe: ab_geloest muss steigen (Stufe {stufe.nummer}).")
+        for stufe in self._stufen:
+            if not stufe.operationen:
+                raise ValueError(f"Tabelle stufe: Stufe {stufe.nummer} hat keine Rechenzeichen (+ - * /).")
+
+    @property
+    def anzahl(self) -> int:
+        return len(self._stufen)
 
     def stufe_fuer(self, geloeste_aufgaben: int) -> Schwierigkeitsgrad:
         """Höchste Stufe, deren Schwelle schon erreicht ist."""

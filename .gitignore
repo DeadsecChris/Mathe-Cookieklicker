@@ -15,7 +15,7 @@ htmlcov/
 *.key
 secrets*
 
-# Lokale Datenbank-Daten (MongoDB)
+# Lokale Datenbank (SQLite-Datei daten/mathecookie.db)
 daten/
 *.log
 
